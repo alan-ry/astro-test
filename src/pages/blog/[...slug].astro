@@ -1,0 +1,62 @@
+---
+import BaseHead from '../../components/BaseHead.astro';
+import Footer from '../../components/Footer.astro';
+import FormattedDate from '../../components/FormattedDate.astro';
+import Header from '../../components/Header.astro';
+
+// --- PocketBase 集成部分 ---
+import pb from '../../lib/pocketbase';
+import type { Post } from '../../types/pocketbase-types';
+
+// getStaticPaths 函数现在只生成一个路径模板，让 Astro 知道这个页面是动态的
+export async function getStaticPaths() {
+  return [{ params: { slug: 'fallback' } }]; // 这是一个简单的占位符
+}
+
+// 通过 params 参数获取文章 ID，并直接从 PocketBase 中获取文章数据
+const { slug } = Astro.params;
+let post: Post | null = null;
+try {
+  post = await pb.collection('posts').getOne(slug);
+} catch (e) {
+  // 如果找不到文章，Astro 会显示 404 页面
+}
+
+// 如果找不到文章，直接返回 404
+if (!post) {
+  return Astro.redirect('/404');
+}
+---
+
+<html lang="zh-CN">
+    <head>
+        <BaseHead title={post.title} description={post.content.slice(0, 150)} />
+        <style>
+            .hero-image {
+                width: 100%;
+                max-height: 400px;
+                object-fit: cover;
+                border-radius: 12px;
+            }
+            .post-content {
+                margin-top: 2rem;
+                line-height: 1.8;
+                font-size: 1.1rem;
+            }
+        </style>
+    </head>
+    <body>
+        <Header />
+        <main>
+            <article>
+                <h1>{post.title}</h1>
+                <p class="date">
+                    <FormattedDate date={new Date(post.created)} />
+                </p>
+                {post.heroImage && <img src={pb.files.getUrl(post, post.heroImage)} alt={post.title} class="hero-image" />}
+                <div class="post-content" set:html={post.content} />
+            </article>
+        </main>
+        <Footer />
+    </body>
+</html>
